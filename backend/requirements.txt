@@ -1,0 +1,39 @@
+# SafeAir-ZW backend — pinned to versions verified present in the dev environment.
+# Install behind the TLS-intercepting proxy with:
+#   pip install -r requirements.txt --trusted-host pypi.org --trusted-host files.pythonhosted.org
+
+# --- numerical / scientific core ---
+numpy==2.4.4
+scipy==1.15.3
+pandas==2.3.3
+numba==0.65.0            # JIT relaxation kernels — mandatory for the hot loops
+networkx==3.5
+
+# --- machine learning ---
+scikit-learn==1.7.0
+shap==0.51.0
+joblib==1.5.1
+matplotlib==3.10.1
+
+# --- API / app (used from P4 onward; harmless to install now) ---
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.6
+pydantic-settings==2.7.0
+websockets==14.1
+python-dotenv==1.0.1
+
+# --- persistence / tasks (wired at P4) ---
+SQLAlchemy==2.0.36
+alembic==1.14.0
+psycopg[binary]==3.2.3
+GeoAlchemy2==0.16.0
+redis==5.2.1
+rq==2.0.0
+
+# --- dev / test ---
+pytest==8.4.2
+hypothesis==6.155.2
+httpx==0.28.1            # FastAPI TestClient
+ruff==0.8.4
+black==24.10.0

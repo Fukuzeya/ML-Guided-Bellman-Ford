@@ -1,0 +1,61 @@
+# SafeAir-ZW — development stack.
+# At P0-P3 the science runs natively (pytest + CLI); only the stateful services are needed:
+#   docker compose -f docker-compose.dev.yml up postgres redis
+# The backend/worker/frontend services are declared now and fully wired at P4+.
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-safeair}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-safeair}
+      POSTGRES_DB: ${POSTGRES_DB:-safeair}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-safeair}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    env_file: [.env]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports:
+      - "8000:8000"
+    profiles: ["app"] # opt-in until the API lands at P4
+
+  worker:
+    build:
+      context: ./backend
+    command: ["python", "-m", "app.tasks.worker"]
+    env_file: [.env]
+    depends_on:
+      redis: { condition: service_healthy }
+    profiles: ["app"]
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "4200:80"
+    profiles: ["app"]
+
+volumes:
+  pgdata:

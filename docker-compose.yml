@@ -1,0 +1,61 @@
+# SafeAir-ZW — production stack (one-command boot once P4+ lands: `docker compose up`).
+# Frontend is served via nginx; backend + worker share the same image. PostGIS + Redis are stateful.
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-safeair}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-safeair}
+      POSTGRES_DB: ${POSTGRES_DB:-safeair}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-safeair}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: { context: ./backend }
+    env_file: [.env]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports:
+      - "8000:8000"
+    volumes:
+      # Persist trained models / results / cache across rebuilds (shared with the worker that trains).
+      - bf_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build: { context: ./backend }
+    command: ["python", "-m", "app.tasks.worker"]
+    env_file: [.env]
+    depends_on:
+      redis: { condition: service_healthy }
+    volumes:
+      - bf_data:/app/data
+
+  frontend:
+    build: { context: ./frontend }
+    depends_on: [backend]
+    ports:
+      - "4200:80"
+
+volumes:
+  pgdata:
+  bf_data:
